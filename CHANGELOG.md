@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Transport: a chunk refused with `413 Payload Too Large` is sent again in two halves (down to a single row) instead of being dropped.
+- Transport: `Retry-After` (seconds or HTTP date) is honoured on `429` (the circuit re-arms after it, never later than `circuit.cooldown_s`) and on `5xx` retries (capped at 600 s); without it the existing backoff applies.
+- Transport: rows the server accepted the batch without (`rejected` in the `202` body) are reported once in the local `single` log.
+
 ### Changed
+
+- Transport: on `429`, the circuit reason is the server's `error` code when it sends one (e.g. `volume_rate_limit`), `quota_exhausted` otherwise.
 
 - Boost skills: the `owlogs-agent` skill is split into a short `SKILL.md` and `references/` files (Measure, HasLogContext, per-layer rules), and no longer assumes the host app uses a given tenancy package or auth stack.
 

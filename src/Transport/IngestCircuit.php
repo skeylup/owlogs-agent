@@ -56,9 +56,11 @@ final class IngestCircuit
      * No-op if Cache is unavailable — the worst case is that the next
      * ship job will hit the same 403/429 and trip again.
      */
-    public static function trip(int $status, ?string $reason = null): void
+    public static function trip(int $status, ?string $reason = null, ?int $cooldownS = null): void
     {
-        $cooldown = max(1, (int) config('owlogs.transport.circuit.cooldown_s', 300));
+        // A server-provided delay (Retry-After) never extends the configured cooldown.
+        $configured = max(1, (int) config('owlogs.transport.circuit.cooldown_s', 300));
+        $cooldown = $cooldownS !== null ? max(1, min($cooldownS, $configured)) : $configured;
 
         $payload = json_encode([
             'status' => $status,
