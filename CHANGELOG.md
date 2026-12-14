@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Auto-log: form validation failures (HTTP and Livewire) are logged as `validation.failed: <METHOD> <path>` (WARNING) with the failing field names, redacted messages and counters, and are never collapsed by dedup. Flags `auto_log.validation_failed` (false restores `http.rejected`) and `auto_log.validation_messages`, both `true` by default.
+- Auto-log: `job.released_after_exception` (WARNING) and `job.timed_out` (ERROR) on Laravel versions that ship these events (`auto_log.job_released_after_exception`, `auto_log.job_timed_out`).
 - Transport: a chunk refused with `413 Payload Too Large` is sent again in two halves (down to a single row) instead of being dropped.
 - Transport: `Retry-After` (seconds or HTTP date) is honoured on `429` (the circuit re-arms after it, never later than `circuit.cooldown_s`) and on `5xx` retries (capped at 600 s); without it the existing backoff applies.
 - Transport: rows the server accepted the batch without (`rejected` in the `202` body) are reported once in the local `single` log.
