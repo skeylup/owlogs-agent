@@ -166,12 +166,16 @@ trait BuffersAndShips
         }
 
         $fingerprint = null;
+        $isValidationFailed = str_starts_with($message, 'validation.failed:');
 
         if ($this->dedupEnabled()) {
             $fingerprint = $this->fingerprint($levelValue, $message, $context, $extra);
 
             // Identical row already buffered this window: collapse into it.
-            if (isset($this->dedupIndex[$fingerprint])) {
+            // `validation.failed` is never collapsed: each submit is a signal
+            // (rage submits), merging would hide the repetition. The
+            // per-fingerprint rate cap below still applies to them.
+            if (! $isValidationFailed && isset($this->dedupIndex[$fingerprint])) {
                 $this->collapseInto($this->dedupIndex[$fingerprint], $datetime);
                 $this->policy->onWrite($this);
 
@@ -216,7 +220,7 @@ trait BuffersAndShips
         $this->bufferBytes += $encoded !== false ? strlen($encoded) : 0;
         $this->buffer[] = $row;
 
-        if ($fingerprint !== null) {
+        if ($fingerprint !== null && ! $isValidationFailed) {
             $this->dedupIndex[$fingerprint] = count($this->buffer) - 1;
         }
 
@@ -261,6 +265,13 @@ trait BuffersAndShips
             : '';
 
         $userId = ContextShim::getHidden('user_id');
+
+        // Guests share an empty user id: for validation failures use the IP so
+        // the per-minute rate cap is per visitor, not shared by every guest.
+        if (! is_scalar($userId) && str_starts_with($message, 'validation.failed:')) {
+            $ip = ContextShim::getHidden('ip');
+            $userId = is_scalar($ip) ? 'ip:'.$ip : null;
+        }
 
         return md5(
             $levelValue.'|'

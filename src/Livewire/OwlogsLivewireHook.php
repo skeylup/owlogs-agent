@@ -6,9 +6,11 @@ namespace Skeylup\OwlogsAgent\Livewire;
 
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Request;
+use Illuminate\Validation\ValidationException;
 use Livewire\ComponentHook;
 use Skeylup\OwlogsAgent\Compat\ContextShim;
 use Skeylup\OwlogsAgent\Support\Redactor;
+use Skeylup\OwlogsAgent\Support\ValidationFailureLogger;
 
 /**
  * Captures Livewire component activity into the Owlogs Context so the
@@ -80,6 +82,37 @@ class OwlogsLivewireHook extends ComponentHook
                 'component' => $name,
                 'method' => (string) $method,
             ]);
+        }
+    }
+
+    /**
+     * Fires when a component method or form object throws. Livewire's own
+     * SupportValidation hook swallows ValidationException, so it never reaches
+     * the HTTP middleware: log it here. Purely observational — we neither call
+     * `$stopPropagation` nor throw, so Livewire's behaviour is unchanged.
+     *
+     * @param  mixed  $stopPropagation
+     */
+    public function exception($e, $stopPropagation = null): void
+    {
+        if (! $e instanceof ValidationException || ! config('owlogs.auto_log.validation_failed', true)) {
+            return;
+        }
+
+        try {
+            $manager = app('livewire');
+            $path = '/'.ltrim(
+                method_exists($manager, 'originalPath') ? (string) $manager->originalPath() : Request::path(),
+                '/',
+            );
+
+            ValidationFailureLogger::log($e, Request::method(), $path, [
+                'source' => 'livewire',
+                'component' => $this->resolveName(),
+                'route' => Request::route()?->getName(),
+            ]);
+        } catch (\Throwable) {
+            // Observability must never break the component.
         }
     }
 

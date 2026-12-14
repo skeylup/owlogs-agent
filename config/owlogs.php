@@ -552,6 +552,9 @@ return [
         'job_completed' => env('OWLOGS_AUTO_JOB_COMPLETED', true),
         'job_failed' => env('OWLOGS_AUTO_JOB_FAILED', true),
         'job_retrying' => env('OWLOGS_AUTO_JOB_RETRYING', true),
+        // The two events below only exist on recent Laravel versions (no-op otherwise).
+        'job_released_after_exception' => env('OWLOGS_AUTO_JOB_RELEASED_AFTER_EXCEPTION', true),
+        'job_timed_out' => env('OWLOGS_AUTO_JOB_TIMED_OUT', true),
 
         // Auth
         'auth_login' => env('OWLOGS_AUTO_AUTH_LOGIN', true),
@@ -594,6 +597,17 @@ return [
         // Laravel keeps in `internalDontReport`, so they never reach the log
         // stack. Server errors (5xx) are left to Laravel's own exception report.
         'middleware_rejection' => env('OWLOGS_AUTO_MIDDLEWARE_REJECTION', true),
+
+        // Form validation failures — a rejection caused by a ValidationException
+        // (and Livewire component validation) is logged as
+        // `validation.failed: <METHOD> <path>` (WARNING) with the failing field
+        // names, to spot repeated invalid submits ("rage submits") and problem
+        // fields. false falls back to the plain `http.rejected` line. These rows
+        // are never collapsed by the dedup window.
+        'validation_failed' => env('OWLOGS_AUTO_VALIDATION_FAILED', true),
+        // Include up to 2 redacted messages (200 chars) per field. false sends
+        // the field names only.
+        'validation_messages' => env('OWLOGS_AUTO_VALIDATION_MESSAGES', true),
 
         // Scheduler
         'schedule' => env('OWLOGS_AUTO_SCHEDULE', false),

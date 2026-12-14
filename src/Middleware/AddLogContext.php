@@ -17,6 +17,7 @@ use Skeylup\OwlogsAgent\Compat\IdShim;
 use Skeylup\OwlogsAgent\Contracts\HasLogContext;
 use Skeylup\OwlogsAgent\Handlers\RemoteHandler;
 use Skeylup\OwlogsAgent\Support\Redactor;
+use Skeylup\OwlogsAgent\Support\ValidationFailureLogger;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -254,6 +255,16 @@ class AddLogContext
         }
 
         if ($status >= 500) {
+            return;
+        }
+
+        if ($exception instanceof ValidationException && config('owlogs.auto_log.validation_failed', true)) {
+            ValidationFailureLogger::log($exception, $request->method(), $request->path(), [
+                'status' => $status,
+                'route' => $request->route()?->getName(),
+                'source' => 'http',
+            ]);
+
             return;
         }
 
