@@ -208,6 +208,45 @@ class AutoLogger
                 ]);
             });
         }
+
+        // These events only exist on recent Laravel versions: guarded so older
+        // sites (8.65+) simply skip them.
+        $releasedEvent = 'Illuminate\Queue\Events\JobReleasedAfterException';
+        if (($config['job_released_after_exception'] ?? true) && class_exists($releasedEvent)) {
+            Event::listen($releasedEvent, function (object $event): void {
+                $jobClass = $event->job->resolveName();
+
+                if ($this->isInternalJob($jobClass)) {
+                    return;
+                }
+
+                Log::channel('owlogs')?->warning('job.released_after_exception: '.class_basename($jobClass), [
+                    'job' => $jobClass,
+                    'attempt' => $event->job->attempts(),
+                    'queue' => $event->job->getQueue(),
+                    'connection' => $event->connectionName,
+                    'backoff' => $event->backoff ?? null,
+                ]);
+            });
+        }
+
+        $timedOutEvent = 'Illuminate\Queue\Events\JobTimedOut';
+        if (($config['job_timed_out'] ?? true) && class_exists($timedOutEvent)) {
+            Event::listen($timedOutEvent, function (object $event): void {
+                $jobClass = $event->job->resolveName();
+
+                if ($this->isInternalJob($jobClass)) {
+                    return;
+                }
+
+                Log::channel('owlogs')?->error('job.timed_out: '.class_basename($jobClass), [
+                    'job' => $jobClass,
+                    'attempt' => $event->job->attempts(),
+                    'queue' => $event->job->getQueue(),
+                    'connection' => $event->connectionName,
+                ]);
+            });
+        }
     }
 
     // ── Auth ─────────────────────────────────────────────────────────────
